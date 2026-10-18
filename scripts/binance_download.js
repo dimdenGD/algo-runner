@@ -134,6 +134,20 @@ if (!tailOnly) await pool(symbols, CONCURRENCY, async (sym) => {
 });
 if (!tailOnly) console.log(`Downloading ${jobs.length} files...`);
 
+if (tailOnly && !noDaily) {
+    const lastMonth = monthOf(monthStart(monthOf(Date.now())) - 1);
+    const months = [lastMonth];
+    for (let k = 0; k < 2; k++) months.unshift(monthOf(monthStart(months[0]) - 1));
+    const traded = (sym, m) => (klineCoverage.get(sym) ?? []).some(([a, b]) => a < nextMonthStart(m) && b > monthStart(m));
+    for (const sym of symbols) {
+        for (const m of months) {
+            if (m > endMonth || storedFunding(sym, m) || !traded(sym, m)) continue;
+            jobs.push({ url: `${ARCHIVE}/data/futures/um/monthly/fundingRate/${sym}/${sym}-fundingRate-${m}.zip`, sym, kind: 'funding', month: m, columns: FUNDING_COLUMNS });
+        }
+    }
+    if (jobs.length) console.log(`Funding: ${jobs.length} monthly files to check (${months.join(', ')})`);
+}
+
 let done = 0, bytes = 0, candleRows = 0;
 const klineWriter = klineStore.bulk();
 const fundingWriter = fundingStore.bulk();
